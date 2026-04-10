@@ -35,14 +35,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppContainer from '../components/AppContainer.vue'
 import { getBreweryById } from '../services/breweryService'
 import type { Brewery } from '../types/brewery'
 
-const props = defineProps<{ id: string }>()
-
+const route = useRoute()
 const router = useRouter()
+
 const brewery = ref<Brewery | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -57,7 +57,8 @@ const formatPhone = (phone: string) => {
 
 onMounted(async () => {
   try {
-    brewery.value = await getBreweryById(props.id)
+    const id = route.params.id as string
+    brewery.value = await getBreweryById(id)
   } catch {
     error.value = 'Failed to load brewery. Please try again.'
   } finally {
