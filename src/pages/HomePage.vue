@@ -2,12 +2,24 @@
   <AppContainer>
     <h1>Brewhaus</h1>
 
-    <input
-      v-model="searchQuery"
-      type="text"
-      placeholder="Search breweries..."
-      class="search-input"
-    />
+    <div class="filters">
+      <input v-model="filterName" type="text" placeholder="Name" class="filter-input" />
+      <input v-model="filterCity" type="text" placeholder="City" class="filter-input" />
+      <input v-model="filterState" type="text" placeholder="State" class="filter-input" />
+      <select v-model="selectedType" class="type-select">
+        <option value="">All Types</option>
+        <option value="micro">Micro</option>
+        <option value="nano">Nano</option>
+        <option value="regional">Regional</option>
+        <option value="brewpub">Brewpub</option>
+        <option value="large">Large</option>
+        <option value="planning">Planning</option>
+        <option value="bar">Bar</option>
+        <option value="contract">Contract</option>
+        <option value="proprietor">Proprietor</option>
+        <option value="closed">Closed</option>
+      </select>
+    </div>
 
     <div v-if="loading" class="state-message">Loading breweries...</div>
     <div v-else-if="error" class="state-message error">Error loading breweries.</div>
@@ -49,7 +61,10 @@ const breweries = ref<Brewery[]>([])
 const loading = ref(false)
 const loadingMore = ref(false)
 const error = ref(false)
-const searchQuery = ref('')
+const filterName = ref('')
+const filterCity = ref('')
+const filterState = ref('')
+const selectedType = ref('')
 const page = ref(1)
 const perPage = 10
 const hasMore = ref(true)
@@ -76,7 +91,10 @@ const fetchBreweries = async (reset = false) => {
     const results = await getBreweries({
       page: page.value,
       per_page: perPage,
-      by_name: searchQuery.value.trim() || undefined,
+      by_name: filterName.value.trim() || undefined,
+      by_city: filterCity.value.trim() || undefined,
+      by_state: filterState.value.trim() || undefined,
+      by_type: selectedType.value || undefined,
     })
 
     if (currentId !== requestId) return
@@ -107,25 +125,17 @@ const resetAndFetch = async () => {
 }
 
 const setupObserver = () => {
-  if (observer) {
-    observer.disconnect()
-  }
+  if (observer) observer.disconnect()
 
   observer = new IntersectionObserver(
     async (entries) => {
       const entry = entries[0]
-
       if (!entry?.isIntersecting) return
       if (loading.value || loadingMore.value || !hasMore.value) return
-
       page.value += 1
       await fetchBreweries()
     },
-    {
-      root: null,
-      rootMargin: '200px',
-      threshold: 0,
-    }
+    { root: null, rootMargin: '200px', threshold: 0 }
   )
 
   if (loadMoreTrigger.value) {
@@ -133,45 +143,65 @@ const setupObserver = () => {
   }
 }
 
+const debouncedResetAndFetch = () => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(async () => {
+    await resetAndFetch()
+    setupObserver()
+  }, 350)
+}
+
 onMounted(async () => {
   await resetAndFetch()
   setupObserver()
 })
 
-watch(searchQuery, (query) => {
-  if (debounceTimer) {
-    clearTimeout(debounceTimer)
-  }
+watch([filterName, filterCity, filterState], debouncedResetAndFetch)
 
-  debounceTimer = setTimeout(async () => {
-    await resetAndFetch()
-    setupObserver()
-  }, 350)
+watch(selectedType, async () => {
+  await resetAndFetch()
+  setupObserver()
 })
 
 onBeforeUnmount(() => {
-  if (debounceTimer) {
-    clearTimeout(debounceTimer)
-  }
-
-  if (observer) {
-    observer.disconnect()
-  }
+  if (debounceTimer) clearTimeout(debounceTimer)
+  if (observer) observer.disconnect()
 })
 </script>
 
 <style scoped>
-.search-input {
-  width: 100%;
-  padding: 8px 12px;
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 16px;
+}
+
+.filter-input {
+  flex: 1;
+  min-width: 140px;
+  padding: 8px 12px;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
   font-size: 14px;
   box-sizing: border-box;
 }
 
-.search-input:focus {
+.filter-input:focus {
+  outline: none;
+  border-color: #2563eb;
+}
+
+.type-select {
+  padding: 8px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  cursor: pointer;
+}
+
+.type-select:focus {
   outline: none;
   border-color: #2563eb;
 }

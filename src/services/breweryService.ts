@@ -17,6 +17,9 @@ export const getBreweries = (params: {
   page?: number
   per_page?: number
   by_name?: string
+  by_city?: string
+  by_state?: string
+  by_type?: string
 } = {}): Promise<Brewery[]> => {
   return apiClient.get<Brewery[]>(`/breweries${buildQuery(params)}`)
 }
