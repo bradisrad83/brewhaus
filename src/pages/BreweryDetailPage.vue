@@ -16,7 +16,17 @@
           <h1 class="detail-name">{{ brewery.name }}</h1>
           <TypeBadge :type="brewery.brewery_type" />
         </div>
-        <button class="share-btn" @click="share">Share ↗</button>
+        <div class="detail-actions">
+          <button
+            class="fav-btn"
+            :class="{ 'fav-btn--active': isFav }"
+            :aria-label="isFav ? 'Remove from favorites' : 'Add to favorites'"
+            @click="favoritesStore.toggle(brewery.id)"
+          >
+            ♥ {{ isFav ? 'Favorited' : 'Favorite' }}
+          </button>
+          <button class="share-btn" @click="share">Share ↗</button>
+        </div>
       </div>
 
       <div class="detail-body">
@@ -68,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppContainer from '../components/AppContainer.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
@@ -76,12 +86,16 @@ import ErrorState from '../components/ErrorState.vue'
 import TypeBadge from '../components/TypeBadge.vue'
 import MapEmbed from '../components/MapEmbed.vue'
 import { getBreweryById } from '../services/breweryService'
+import { useFavoritesStore } from '../stores/favorites'
 import { useToastStore } from '../stores/toast'
 import type { Brewery } from '../types/brewery'
 
 const route = useRoute()
 const router = useRouter()
+const favoritesStore = useFavoritesStore()
 const toastStore = useToastStore()
+
+const isFav = computed(() => brewery.value ? favoritesStore.isFavorite(brewery.value.id) : false)
 
 const brewery = ref<Brewery | null>(null)
 const loading = ref(true)
@@ -124,6 +138,7 @@ const load = async () => {
 }
 
 onMounted(load)
+watch(() => route.params.id, load)
 </script>
 
 <style scoped>
@@ -147,6 +162,36 @@ onMounted(load)
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 24px;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.fav-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: white;
+  color: var(--color-stone);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.fav-btn:hover:not(.fav-btn--active) {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.fav-btn--active {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: white;
 }
 
 .detail-name {

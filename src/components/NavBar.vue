@@ -1,9 +1,35 @@
 <template>
   <nav class="navbar">
-    <span class="navbar-brand">Brewhaus</span>
-    <button class="lucky-btn" disabled>Feeling Lucky?</button>
+    <router-link to="/" class="navbar-brand">Brewhaus</router-link>
+    <button class="lucky-btn" :disabled="loading" @click="feelingLucky">
+      <span v-if="loading" class="btn-spinner"></span>
+      {{ loading ? 'Finding one…' : 'Feeling Lucky?' }}
+    </button>
   </nav>
 </template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { getRandomBrewery } from '../services/breweryService'
+import { useToastStore } from '../stores/toast'
+
+const router = useRouter()
+const toastStore = useToastStore()
+const loading = ref(false)
+
+const feelingLucky = async () => {
+  loading.value = true
+  try {
+    const brewery = await getRandomBrewery()
+    router.push(`/brewery/${brewery.id}`)
+  } catch {
+    toastStore.add('Could not fetch a random brewery.', 'error')
+  } finally {
+    loading.value = false
+  }
+}
+</script>
 
 <style scoped>
 .navbar {
@@ -46,5 +72,21 @@
 .lucky-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 </style>

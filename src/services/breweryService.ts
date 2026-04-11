@@ -29,6 +29,7 @@ export const getBreweryById = (id: string): Promise<Brewery> => {
   return apiClient.get<Brewery>(`/breweries/${id}`)
 }
 
-export const getRandomBrewery = (): Promise<Brewery> => {
-  return apiClient.get<Brewery>('/breweries/random')
+export const getRandomBrewery = async (): Promise<Brewery> => {
+  const results = await apiClient.get<Brewery[]>('/breweries/random')
+  return results[0]
 }
