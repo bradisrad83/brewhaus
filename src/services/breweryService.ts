@@ -20,10 +20,15 @@ export const getBreweries = (params: {
   by_city?: string
   by_state?: string
   by_type?: string
+  by_dist?: string
 } = {}): Promise<Brewery[]> => {
   return apiClient.get<Brewery[]>(`/breweries${buildQuery(params)}`)
 }
 
 export const getBreweryById = (id: string): Promise<Brewery> => {
   return apiClient.get<Brewery>(`/breweries/${id}`)
+}
+
+export const getRandomBrewery = (): Promise<Brewery> => {
+  return apiClient.get<Brewery>('/breweries/random')
 }

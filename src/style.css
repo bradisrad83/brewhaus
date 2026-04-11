@@ -1,3 +1,13 @@
+:root {
+  --color-amber: #d97706;
+  --color-amber-light: #fef3c7;
+  --color-stone: #6b7280;
+  --color-border: #e5e7eb;
+  --color-error: #dc2626;
+  --radius: 8px;
+  --radius-lg: 12px;
+}
+
 body {
   margin: 0;
   font-family: Arial, sans-serif;
