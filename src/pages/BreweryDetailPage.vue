@@ -2,50 +2,96 @@
   <AppContainer>
     <button class="back-btn" @click="router.push('/')">← Back</button>
 
-    <div v-if="loading" class="state-msg">Loading...</div>
+    <LoadingSpinner v-if="loading" />
 
-    <div v-else-if="error" class="state-msg error">{{ error }}</div>
+    <ErrorState
+      v-else-if="error"
+      :message="error"
+      :on-retry="load"
+    />
 
     <div v-else-if="brewery" class="detail">
-      <h1>{{ brewery.name }}</h1>
-      <span class="type">{{ brewery.brewery_type }}</span>
+      <div class="detail-header">
+        <div>
+          <h1 class="detail-name">{{ brewery.name }}</h1>
+          <TypeBadge :type="brewery.brewery_type" />
+        </div>
+        <button class="share-btn" @click="share">Share ↗</button>
+      </div>
 
-      <section class="info">
-        <h2>Address</h2>
-        <p>
-          <template v-if="brewery.street">{{ brewery.street }}<br /></template>
-          {{ brewery.city }}, {{ brewery.state }} {{ brewery.postal_code }}
-        </p>
-      </section>
+      <div class="detail-body">
+        <!-- Info panel -->
+        <dl class="info-panel">
+          <template v-if="brewery.address_1 || brewery.city">
+            <dt>Address</dt>
+            <dd>
+              <span v-if="brewery.address_1">{{ brewery.address_1 }}<br /></span>
+              <span v-if="brewery.address_2">{{ brewery.address_2 }}<br /></span>
+              <span v-if="brewery.address_3">{{ brewery.address_3 }}<br /></span>
+              {{ brewery.city }}, {{ brewery.state_province }} {{ brewery.postal_code }}<br />
+              {{ brewery.country }}
+            </dd>
+          </template>
 
-      <section v-if="brewery.phone" class="info">
-        <h2>Phone</h2>
-        <p>{{ formatPhone(brewery.phone) }}</p>
-      </section>
+          <template v-if="brewery.phone">
+            <dt>Phone</dt>
+            <dd>{{ formatPhone(brewery.phone) }}</dd>
+          </template>
 
-      <section v-if="brewery.website_url" class="info">
-        <h2>Website</h2>
-        <a :href="brewery.website_url" target="_blank" rel="noopener noreferrer">
-          {{ brewery.website_url }}
-        </a>
-      </section>
+          <template v-if="brewery.website_url">
+            <dt>Website</dt>
+            <dd>
+              <a :href="brewery.website_url" target="_blank" rel="noopener noreferrer">
+                {{ brewery.website_url }}
+              </a>
+            </dd>
+          </template>
+
+          <template v-if="brewery.latitude && brewery.longitude">
+            <dt>Coordinates</dt>
+            <dd>{{ brewery.latitude }}, {{ brewery.longitude }}</dd>
+          </template>
+        </dl>
+
+        <!-- Map -->
+        <div class="map-panel">
+          <MapEmbed
+            :lat="brewery.latitude"
+            :lng="brewery.longitude"
+            :address="fullAddress"
+            :name="brewery.name"
+          />
+        </div>
+      </div>
     </div>
   </AppContainer>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppContainer from '../components/AppContainer.vue'
+import LoadingSpinner from '../components/LoadingSpinner.vue'
+import ErrorState from '../components/ErrorState.vue'
+import TypeBadge from '../components/TypeBadge.vue'
+import MapEmbed from '../components/MapEmbed.vue'
 import { getBreweryById } from '../services/breweryService'
+import { useToastStore } from '../stores/toast'
 import type { Brewery } from '../types/brewery'
 
 const route = useRoute()
 const router = useRouter()
+const toastStore = useToastStore()
 
 const brewery = ref<Brewery | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
+
+const fullAddress = computed(() => {
+  if (!brewery.value) return ''
+  const { address_1, city, state_province, postal_code, country } = brewery.value
+  return [address_1, city, state_province, postal_code, country].filter(Boolean).join(', ')
+})
 
 const formatPhone = (phone: string) => {
   const digits = phone.replace(/\D/g, '')
@@ -55,23 +101,36 @@ const formatPhone = (phone: string) => {
   return phone
 }
 
-onMounted(async () => {
+const share = async () => {
   try {
-    const id = route.params.id as string
-    brewery.value = await getBreweryById(id)
+    await navigator.clipboard.writeText(window.location.href)
+    toastStore.add('Link copied to clipboard!')
+  } catch {
+    toastStore.add('Could not copy link.', 'error')
+  }
+}
+
+const load = async () => {
+  loading.value = true
+  error.value = null
+  try {
+    brewery.value = await getBreweryById(route.params.id as string)
+    document.title = `Brewhaus — ${brewery.value.name}`
   } catch {
     error.value = 'Failed to load brewery. Please try again.'
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(load)
 </script>
 
 <style scoped>
 .back-btn {
   background: none;
   border: none;
-  color: #6b7280;
+  color: var(--color-stone);
   cursor: pointer;
   font-size: 14px;
   margin-bottom: 20px;
@@ -82,50 +141,90 @@ onMounted(async () => {
   color: #111827;
 }
 
-.state-msg {
-  color: #6b7280;
-  margin-top: 24px;
+.detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
-.state-msg.error {
-  color: #dc2626;
+.detail-name {
+  margin: 0 0 8px;
+  font-size: 26px;
 }
 
-.detail h1 {
-  margin: 0 0 6px;
-}
-
-.type {
-  font-size: 12px;
-  color: #6b7280;
-  text-transform: capitalize;
-}
-
-.info {
-  margin-top: 20px;
-}
-
-.info h2 {
+.share-btn {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: white;
+  color: var(--color-stone);
   font-size: 14px;
-  color: #6b7280;
-  margin: 0 0 4px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.share-btn:hover {
+  border-color: var(--color-amber);
+  color: var(--color-amber);
+}
+
+.detail-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+}
+
+@media (min-width: 768px) {
+  .detail-body {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}
+
+/* Info panel */
+.info-panel {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 24px;
+  margin: 0;
+}
+
+dt {
+  font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  color: var(--color-stone);
+  padding-top: 2px;
+  white-space: nowrap;
 }
 
-.info p,
-.info a {
+dd {
   margin: 0;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.6;
+  color: #1f2937;
 }
 
-.info a {
+dd a {
   color: #2563eb;
   word-break: break-all;
 }
 
-.info a:hover {
+dd a:hover {
   text-decoration: underline;
+}
+
+/* Map panel */
+.map-panel {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  min-height: 260px;
+  background: #f3f4f6;
 }
 </style>
