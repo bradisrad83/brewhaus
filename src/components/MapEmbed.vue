@@ -1,34 +1,36 @@
 <template>
   <div class="map-wrap">
     <iframe
-      v-if="lat && lng"
+      v-if="embedSrc"
       class="map-frame"
       referrerpolicy="no-referrer-when-downgrade"
-      :src="`https://maps.google.com/maps?q=${lat},${lng}&z=15&output=embed`"
+      :src="embedSrc"
       allowfullscreen
       loading="lazy"
       :title="`Map showing location of ${name}`"
     ></iframe>
-
-    <a
-      v-else-if="address"
-      class="map-link"
-      :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      📍 View on Google Maps
-    </a>
   </div>
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue'
+
+const props = defineProps<{
   lat?: number | null
   lng?: number | null
   address?: string
   name: string
 }>()
+
+const embedSrc = computed(() => {
+  if (props.lat && props.lng) {
+    return `https://maps.google.com/maps?q=${props.lat},${props.lng}&z=15&output=embed`
+  }
+  if (props.address) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(props.address)}&output=embed`
+  }
+  return null
+})
 </script>
 
 <style scoped>

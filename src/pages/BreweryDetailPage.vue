@@ -57,10 +57,6 @@
             </dd>
           </template>
 
-          <template v-if="brewery.latitude && brewery.longitude">
-            <dt>Coordinates</dt>
-            <dd>{{ brewery.latitude }}, {{ brewery.longitude }}</dd>
-          </template>
         </dl>
 
         <!-- Map -->
