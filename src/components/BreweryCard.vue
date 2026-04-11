@@ -1,5 +1,13 @@
 <template>
-  <div class="card" :class="`card--${brewery.brewery_type}`" @click="goToDetail">
+  <div
+    class="card"
+    :class="`card--${brewery.brewery_type}`"
+    tabindex="0"
+    role="button"
+    :aria-label="`View details for ${brewery.name}`"
+    @click="goToDetail"
+    @keydown.enter="goToDetail"
+  >
     <div class="card-band"></div>
 
     <div class="card-body">
