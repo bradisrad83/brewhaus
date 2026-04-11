@@ -25,7 +25,7 @@
     <div v-else-if="error" class="state-message error">Error loading breweries.</div>
 
     <template v-else>
-      <div v-if="breweries.length">
+      <div v-if="breweries.length" class="brewery-grid">
         <BreweryCard
           v-for="brewery in breweries"
           :key="brewery.id"
@@ -204,6 +204,24 @@ onBeforeUnmount(() => {
 .type-select:focus {
   outline: none;
   border-color: #2563eb;
+}
+
+.brewery-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .brewery-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .brewery-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .state-message {
