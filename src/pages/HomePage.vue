@@ -9,58 +9,154 @@
       class="search-input"
     />
 
-    <div v-if="loading">Loading...</div>
-    <div v-else-if="error">Error loading breweries</div>
+    <div v-if="loading" class="state-message">Loading breweries...</div>
+    <div v-else-if="error" class="state-message error">Error loading breweries.</div>
 
-    <div v-else>
-      <BreweryCard v-for="brewery in breweries" :key="brewery.id" :brewery="brewery" />
-    </div>
+    <template v-else>
+      <div v-if="breweries.length">
+        <BreweryCard
+          v-for="brewery in breweries"
+          :key="brewery.id"
+          :brewery="brewery"
+        />
+      </div>
+
+      <div v-else class="state-message">
+        No breweries found.
+      </div>
+
+      <div v-if="loadingMore" class="state-message loading-more">
+        Loading more breweries...
+      </div>
+
+      <div
+        v-if="hasMore && breweries.length"
+        ref="loadMoreTrigger"
+        class="load-more-trigger"
+      ></div>
+    </template>
   </AppContainer>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue' // added watch
+import { ref, onMounted, watch, onBeforeUnmount } from 'vue'
 import AppContainer from '../components/AppContainer.vue'
-import { getBreweries, searchBreweries } from '../services/breweryService'
-import type { Brewery } from '../types/brewery'
 import BreweryCard from '../components/BreweryCard.vue'
+import { getBreweries } from '../services/breweryService'
+import type { Brewery } from '../types/brewery'
 
 const breweries = ref<Brewery[]>([])
 const loading = ref(false)
+const loadingMore = ref(false)
 const error = ref(false)
-const searchQuery = ref('') // added: bound to the search input
+const searchQuery = ref('')
+const page = ref(1)
+const perPage = 10
+const hasMore = ref(true)
+const loadMoreTrigger = ref<HTMLElement | null>(null)
 
-// Tracks the latest in-flight request; stale responses are ignored
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let observer: IntersectionObserver | null = null
 let requestId = 0
 
-// Extracted into a named function so both onMounted and the watcher can call it
-const fetchBreweries = async (query: string) => {
+const fetchBreweries = async (reset = false) => {
+  if ((!reset && loadingMore.value) || loading.value) return
+  if (!reset && !hasMore.value) return
+
   const currentId = ++requestId
 
-  loading.value = true
-  error.value = false
+  if (reset) {
+    loading.value = true
+    error.value = false
+  } else {
+    loadingMore.value = true
+  }
 
   try {
-    // Use dedicated search endpoint when there's a query, list endpoint for initial load
-    const result = query
-      ? await searchBreweries(query)
-      : await getBreweries({ page: 1, per_page: 10 })
-    if (currentId === requestId) breweries.value = result // ignore stale responses
+    const results = await getBreweries({
+      page: page.value,
+      per_page: perPage,
+      by_name: searchQuery.value.trim() || undefined,
+    })
+
+    if (currentId !== requestId) return
+
+    if (reset) {
+      breweries.value = results
+    } else {
+      breweries.value = [...breweries.value, ...results]
+    }
+
+    hasMore.value = results.length === perPage
   } catch {
-    if (currentId === requestId) error.value = true
+    if (currentId === requestId) {
+      error.value = true
+    }
   } finally {
-    if (currentId === requestId) loading.value = false
+    if (currentId === requestId) {
+      loading.value = false
+      loadingMore.value = false
+    }
   }
 }
 
-onMounted(() => fetchBreweries(''))
+const resetAndFetch = async () => {
+  page.value = 1
+  hasMore.value = true
+  await fetchBreweries(true)
+}
 
-// Debounce: only fires the API call 350ms after the user stops typing
-let debounceTimer: ReturnType<typeof setTimeout>
+const setupObserver = () => {
+  if (observer) {
+    observer.disconnect()
+  }
+
+  observer = new IntersectionObserver(
+    async (entries) => {
+      const entry = entries[0]
+
+      if (!entry?.isIntersecting) return
+      if (loading.value || loadingMore.value || !hasMore.value) return
+
+      page.value += 1
+      await fetchBreweries()
+    },
+    {
+      root: null,
+      rootMargin: '200px',
+      threshold: 0,
+    }
+  )
+
+  if (loadMoreTrigger.value) {
+    observer.observe(loadMoreTrigger.value)
+  }
+}
+
+onMounted(async () => {
+  await resetAndFetch()
+  setupObserver()
+})
 
 watch(searchQuery, (query) => {
-  clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => fetchBreweries(query), 350)
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+  }
+
+  debounceTimer = setTimeout(async () => {
+    await resetAndFetch()
+    setupObserver()
+  }, 350)
+})
+
+onBeforeUnmount(() => {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+  }
+
+  if (observer) {
+    observer.disconnect()
+  }
 })
 </script>
 
@@ -78,5 +174,23 @@ watch(searchQuery, (query) => {
 .search-input:focus {
   outline: none;
   border-color: #2563eb;
+}
+
+.state-message {
+  margin-top: 16px;
+  color: #6b7280;
+}
+
+.state-message.error {
+  color: #dc2626;
+}
+
+.loading-more {
+  text-align: center;
+  padding: 16px 0;
+}
+
+.load-more-trigger {
+  height: 1px;
 }
 </style>

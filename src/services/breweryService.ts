@@ -1,12 +1,15 @@
 import apiClient from './apiClient'
 import type { Brewery } from '../types/brewery'
 
-const buildQuery = (params: Record<string, any>) => {
-  // Filter out undefined/null so they don't serialize as literal "undefined"/"null"
+const buildQuery = (params: Record<string, string | number | undefined>) => {
   const clean = Object.fromEntries(
-    Object.entries(params).filter(([, v]) => v != null)
+    Object.entries(params).filter(([, value]) => value != null && value !== '')
   )
-  const query = new URLSearchParams(clean)
+
+  const query = new URLSearchParams(
+    Object.entries(clean).map(([key, value]) => [key, String(value)])
+  )
+
   return query.toString() ? `?${query.toString()}` : ''
 }
 
@@ -20,8 +23,4 @@ export const getBreweries = (params: {
 
 export const getBreweryById = (id: string): Promise<Brewery> => {
   return apiClient.get<Brewery>(`/breweries/${id}`)
-}
-
-export const searchBreweries = (query: string, per_page = 10): Promise<Brewery[]> => {
-  return apiClient.get<Brewery[]>(`/breweries/search${buildQuery({ query, per_page })}`)
 }
