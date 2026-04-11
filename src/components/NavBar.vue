@@ -1,6 +1,6 @@
 <template>
   <nav class="navbar">
-    <router-link to="/" class="navbar-brand">Brewhaus</router-link>
+    <button class="navbar-brand" @click="goHome">Brewhaus</button>
     <button class="lucky-btn" :disabled="loading" @click="feelingLucky">
       <span v-if="loading" class="btn-spinner"></span>
       {{ loading ? 'Finding one…' : 'Feeling Lucky?' }}
@@ -10,13 +10,19 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { getRandomBrewery } from '../services/breweryService'
 import { useToastStore } from '../stores/toast'
 
 const router = useRouter()
+const route = useRoute()
 const toastStore = useToastStore()
 const loading = ref(false)
+
+const goHome = () => {
+  if (route.path === '/') return
+  router.back()
+}
 
 const feelingLucky = async () => {
   loading.value = true
@@ -50,6 +56,10 @@ const feelingLucky = async () => {
   font-weight: 700;
   color: #fff;
   letter-spacing: 0.5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
 }
 
 .lucky-btn {

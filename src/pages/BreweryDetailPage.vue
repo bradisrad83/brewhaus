@@ -1,6 +1,6 @@
 <template>
   <AppContainer>
-    <button class="back-btn" @click="router.push('/')">← Back</button>
+    <button class="back-btn" @click="router.back()">← Back</button>
 
     <LoadingSpinner v-if="loading" />
 

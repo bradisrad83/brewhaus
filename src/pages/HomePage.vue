@@ -91,6 +91,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppContainer from '../components/AppContainer.vue'
 import BreweryCard from '../components/BreweryCard.vue'
 import LoadingSpinner from '../components/LoadingSpinner.vue'
@@ -101,25 +102,39 @@ import { useFavoritesStore } from '../stores/favorites'
 import { useToastStore } from '../stores/toast'
 import type { Brewery } from '../types/brewery'
 
+const route = useRoute()
+const router = useRouter()
 const favoritesStore = useFavoritesStore()
 const toastStore = useToastStore()
+
+const q = route.query
 
 const breweries = ref<Brewery[]>([])
 const loading = ref(false)
 const loadingMore = ref(false)
 const error = ref(false)
-const filterName = ref('')
-const filterCity = ref('')
-const filterState = ref('')
-const selectedType = ref('')
+const filterName = ref((q.name as string) || '')
+const filterCity = ref((q.city as string) || '')
+const filterState = ref((q.state as string) || '')
+const selectedType = ref((q.type as string) || '')
 const page = ref(1)
 const perPage = 10
 const hasMore = ref(true)
 const loadMoreTrigger = ref<HTMLElement | null>(null)
-const showFavoritesOnly = ref(false)
+const showFavoritesOnly = ref(q.favorites === '1')
 const locating = ref(false)
 const nearMeActive = ref(false)
 const nearMeCoords = ref<string | null>(null)
+
+const syncUrl = () => {
+  const query: Record<string, string> = {}
+  if (filterName.value) query.name = filterName.value
+  if (filterCity.value) query.city = filterCity.value
+  if (filterState.value) query.state = filterState.value
+  if (selectedType.value) query.type = selectedType.value
+  if (showFavoritesOnly.value) query.favorites = '1'
+  router.replace({ query })
+}
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let observer: IntersectionObserver | null = null
@@ -205,6 +220,7 @@ const setupObserver = () => {
 const debouncedResetAndFetch = () => {
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(async () => {
+    syncUrl()
     await resetAndFetch()
     setupObserver()
   }, 350)
@@ -258,9 +274,12 @@ onMounted(async () => {
 watch([filterName, filterCity, filterState], debouncedResetAndFetch)
 
 watch(selectedType, async () => {
+  syncUrl()
   await resetAndFetch()
   setupObserver()
 })
+
+watch(showFavoritesOnly, syncUrl)
 
 onBeforeUnmount(() => {
   if (debounceTimer) clearTimeout(debounceTimer)
